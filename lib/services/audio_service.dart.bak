@@ -1,0 +1,108 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+
+/// Servicio para gestionar la reproducción de sonidos en el juego
+/// Usa vibraciones del sistema con método platform channel para mayor compatibilidad
+class AudioService {
+  static final AudioService _instance = AudioService._internal();
+  factory AudioService() => _instance;
+  AudioService._internal();
+
+  static const platform = MethodChannel('com.example.crossword/vibration');
+  bool _soundEnabled = true;
+
+  /// Obtener/establecer si los sonidos están habilitados
+  bool get soundEnabled => _soundEnabled;
+  set soundEnabled(bool value) => _soundEnabled = value;
+
+  /// Inicializar el servicio de audio
+  Future<void> initialize() async {
+    debugPrint('🔊 Audio service initialized (using vibration)');
+  }
+
+  /// Vibrar con duración específica (más compatible)
+  Future<void> _vibrate(int milliseconds) async {
+    try {
+      debugPrint('🔊 Attempting platform vibration: ${milliseconds}ms');
+      // Método 1: Usar platform channel para vibración directa
+      final result = await platform.invokeMethod('vibrate', {'duration': milliseconds});
+      debugPrint('✅ Platform vibration SUCCESS: $result');
+    } catch (e) {
+      // Método 2: Fallback a HapticFeedback
+      debugPrint('⚠️ Platform vibration FAILED, using haptic fallback: $e');
+      if (milliseconds < 20) {
+        await HapticFeedback.selectionClick();
+      } else if (milliseconds < 50) {
+        await HapticFeedback.lightImpact();
+      } else if (milliseconds < 100) {
+        await HapticFeedback.mediumImpact();
+      } else {
+        await HapticFeedback.heavyImpact();
+      }
+      debugPrint('✅ Haptic fallback executed');
+    }
+  }
+
+  /// Reproducir sonido de selección de palabra (vibración corta)
+  Future<void> playSelectSound() async {
+    if (!_soundEnabled) return;
+    try {
+      await _vibrate(50); // 50ms vibración
+      debugPrint('🔊 Playing select sound (50ms vibration)');
+    } catch (e) {
+      debugPrint('⚠️ Error playing select sound: $e');
+    }
+  }
+
+  /// Reproducir sonido de error (vibración media)
+  Future<void> playErrorSound() async {
+    if (!_soundEnabled) return;
+    try {
+      await _vibrate(100); // 100ms vibración
+      debugPrint('🔊 Playing error sound (100ms vibration)');
+    } catch (e) {
+      debugPrint('⚠️ Error playing error sound: $e');
+    }
+  }
+
+  /// Reproducir sonido de victoria (patrón de vibraciones)
+  Future<void> playVictorySound() async {
+    if (!_soundEnabled) return;
+    try {
+      // Patrón: corta-corta-larga
+      await _vibrate(100);
+      await Future.delayed(Duration(milliseconds: 100));
+      await _vibrate(100);
+      await Future.delayed(Duration(milliseconds: 100));
+      await _vibrate(300);
+      debugPrint('🔊 Playing victory sound (vibration pattern)');
+    } catch (e) {
+      debugPrint('⚠️ Error playing victory sound: $e');
+    }
+  }
+
+  /// Reproducir sonido durante la generación (vibración muy corta)
+  Future<void> playGeneratingSound() async {
+    if (!_soundEnabled) return;
+    try {
+      await _vibrate(30); // 30ms vibración
+      debugPrint('🔊 Playing generating sound (30ms vibration)');
+    } catch (e) {
+      debugPrint('⚠️ Error playing generating sound: $e');
+    }
+  }
+
+  /// Detener todos los sonidos
+  Future<void> stopAll() async {
+    try {
+      await platform.invokeMethod('cancel');
+    } catch (e) {
+      // Ignorar si no está disponible
+    }
+  }
+
+  /// Limpiar recursos
+  Future<void> dispose() async {
+    debugPrint('🔊 Audio service disposed');
+  }
+}
